@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zara Merchandising Intelligence</title>
+<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+<style>
+:root {
+  --navy: #0f2744;
+  --blue: #1565c0;
+  --blue-light: #1e88e5;
+  --bg: #eef1f6;
+  --card: #ffffff;
+  --text: #1a1a2e;
+  --muted: #607d8b;
+  --border: #dde4ed;
+  --positive: #2e7d32;
+  --negative: #c62828;
+  --warning: #e65100;
+  --sidebar-w: 340px;
+  --header-h: 62px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); color: var(--text); overflow-x: hidden; }
+
+/* HEADER */
+.hdr { background: var(--navy); color: #fff; padding: 0 28px; height: var(--header-h); display: flex; align-items: center; justify-content: space-between; position: fixed; top: 0; left: 0; right: 0; z-index: 200; border-bottom: 3px solid var(--blue-light); }
+.hdr-title { font-size: 17px; font-weight: 700; letter-spacing: .4px; }
+.hdr-sub { font-size: 11px; color: rgba(255,255,255,.55); margin-top: 2px; }
+.hdr-right { display: flex; align-items: center; gap: 12px; }
+.badge { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); padding: 5px 12px; border-radius: 4px; font-size: 11px; color: rgba(255,255,255,.75); }
+.btn-toggle { background: var(--blue-light); border: none; color: #fff; padding: 7px 16px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: 600; letter-spacing: .3px; }
+.btn-toggle:hover { background: #1976d2; }
+
+/* SIDEBAR */
+.sidebar { width: var(--sidebar-w); background: #fff; border-right: 1px solid var(--border); height: calc(100vh - var(--header-h)); position: fixed; top: var(--header-h); left: 0; overflow-y: auto; transition: transform .3s ease; z-index: 100; }
+.sidebar.hidden { transform: translateX(-100%); }
+.sb-tabs { display: flex; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: #fff; z-index: 1; }
+.sb-tab { flex: 1; padding: 13px 10px; text-align: center; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; text-transform: uppercase; letter-spacing: .5px; }
+.sb-tab.active { color: var(--blue); border-bottom-color: var(--blue); }
+.sb-pane { display: none; padding: 20px; }
+.sb-pane.active { display: block; }
+
+.m-step { margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+.m-step:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+.m-step-num { display: inline-block; background: var(--navy); color: #fff; width: 22px; height: 22px; border-radius: 50%; font-size: 11px; font-weight: 700; text-align: center; line-height: 22px; margin-bottom: 8px; }
+.m-step h4 { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .7px; color: var(--blue); margin-bottom: 6px; }
+.m-step p { font-size: 12px; color: var(--muted); line-height: 1.65; }
+.m-step code { background: #f0f3f8; padding: 1px 5px; border-radius: 3px; font-family: monospace; font-size: 11px; color: var(--navy); }
+
+.gl-term { margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.gl-term:last-child { border-bottom: none; margin-bottom: 0; }
+.gl-term dt { font-size: 13px; font-weight: 700; color: var(--navy); margin-bottom: 5px; }
+.gl-term dd { font-size: 12px; color: var(--muted); line-height: 1.65; }
+
+/* MAIN */
+.main { margin-left: var(--sidebar-w); padding: 24px 28px; transition: margin-left .3s ease; min-height: calc(100vh - var(--header-h)); margin-top: var(--header-h); }
+.main.wide { margin-left: 0; }
+
+/* EXEC SUMMARY */
+.exec-bar { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 24px; }
+.exec-card { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 12px 14px; }
+.exec-card .ec-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin-bottom: 6px; }
+.exec-card .ec-finding { font-size: 12px; font-weight: 600; color: var(--text); line-height: 1.4; margin-bottom: 8px; }
+.verdict { display: inline-block; padding: 3px 9px; border-radius: 20px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+.verdict.confirmed { background: #e8f5e9; color: #2e7d32; }
+.verdict.rejected { background: #fce4ec; color: #c62828; }
+.verdict.directional { background: #fff8e1; color: #e65100; }
+
+/* SECTION */
+.section { margin-bottom: 32px; }
+.sec-eyebrow { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin-bottom: 5px; }
+.sec-headline { font-size: 19px; font-weight: 700; color: var(--navy); line-height: 1.3; margin-bottom: 16px; }
+.sec-headline span.hl { color: var(--blue-light); }
+
+/* KPI ROW */
+.kpi-row { display: grid; gap: 10px; margin-bottom: 12px; }
+.kpi-row.c3 { grid-template-columns: repeat(3, 1fr); }
+.kpi-row.c4 { grid-template-columns: repeat(4, 1fr); }
+.kpi-row.c2 { grid-template-columns: repeat(2, 1fr); }
+.kpi { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 14px 18px; }
+.kpi-lbl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin-bottom: 5px; }
+.kpi-val { font-size: 24px; font-weight: 700; color: var(--navy); }
+.kpi-val.pos { color: var(--positive); }
+.kpi-val.neg { color: var(--negative); }
+.kpi-val.warn { color: var(--warning); }
+.kpi-val.neutral { color: var(--muted); }
+.kpi-note { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+/* CHART ROW */
+.chart-row { display: grid; gap: 10px; margin-bottom: 10px; }
+.chart-row.c2 { grid-template-columns: 1fr 1fr; }
+.chart-row.c1 { grid-template-columns: 1fr; }
+.chart-card { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 18px 18px 10px; }
+.chart-lbl { font-size: 12px; font-weight: 700; color: var(--text); margin-bottom: 2px; }
+.chart-sub { font-size: 11px; color: var(--muted); margin-bottom: 12px; }
+
+/* INSIGHT BOX */
+.insight { background: #e8f0fe; border-left: 3px solid var(--blue); padding: 11px 15px; border-radius: 0 5px 5px 0; margin-bottom: 10px; font-size: 12px; color: #1a237e; line-height: 1.6; }
+.insight strong { font-weight: 700; }
+
+/* STAT TOGGLE */
+.stat-block { background: #fff; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin-top: 10px; }
+.stat-hdr { display: flex; align-items: center; justify-content: space-between; padding: 11px 18px; cursor: pointer; }
+.stat-hdr:hover { background: #f8fafd; }
+.stat-hdr-label { font-size: 12px; font-weight: 600; color: var(--blue); }
+.stat-arrow { font-size: 11px; color: var(--muted); transition: transform .2s; }
+.stat-arrow.open { transform: rotate(180deg); }
+.stat-body { display: none; padding: 14px 18px; border-top: 1px solid var(--border); background: #fafbfd; }
+.stat-body.open { display: block; }
+table.st { width: 100%; border-collapse: collapse; font-size: 11px; }
+table.st th { text-align: left; padding: 6px 10px; background: #eceff5; font-weight: 700; color: var(--muted); text-transform: uppercase; font-size: 10px; letter-spacing: .5px; }
+table.st td { padding: 7px 10px; border-bottom: 1px solid #e8ecf2; color: var(--text); }
+table.st tr:last-child td { border-bottom: none; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+.dot.yes { background: var(--positive); }
+.dot.no { background: #bdbdbd; }
+.note-small { font-size: 10px; color: var(--muted); margin-top: 10px; font-style: italic; }
+
+.divider { border: none; border-top: 1px solid var(--border); margin: 28px 0; }
+
+/* CONTESTED FINDING */
+.contested-section { border: 2px solid #e65100; border-radius: 8px; padding: 20px; background: #fff8f0; margin-bottom: 32px; }
+.q-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #e65100; margin-bottom: 6px; }
+.q-text { font-size: 20px; font-weight: 700; color: var(--navy); line-height: 1.3; margin-bottom: 16px; }
+.split-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.split-panel { border-radius: 6px; overflow: hidden; border: 1px solid var(--border); }
+.split-panel-hdr { padding: 10px 16px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; }
+.panel-hdr-claim { background: #fce4ec; color: #c62828; }
+.panel-hdr-correct { background: #e8f5e9; color: #2e7d32; }
+.split-panel-body { background: #fff; padding: 14px 14px 6px; }
+.split-panel-note { font-size: 11px; color: var(--muted); padding: 10px 14px; background: #fafbfd; border-top: 1px solid var(--border); line-height: 1.6; }
+.flaw-list { margin: 8px 0 0 0; padding: 0; list-style: none; }
+.flaw-list li { font-size: 11px; color: var(--muted); line-height: 1.65; padding: 4px 0; border-bottom: 1px solid #f0f0f0; display: flex; gap: 8px; }
+.flaw-list li:last-child { border-bottom: none; }
+.flaw-num { font-weight: 700; color: #c62828; flex-shrink: 0; }
+.flaw-num.ok { color: #2e7d32; }
+.verdict-bar { background: var(--navy); color: #fff; border-radius: 6px; padding: 14px 20px; margin-top: 12px; }
+.verdict-bar-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: rgba(255,255,255,.5); margin-bottom: 6px; }
+.verdict-bar-text { font-size: 13px; line-height: 1.6; color: rgba(255,255,255,.9); }
+.verdict-bar-text strong { color: #fff; font-weight: 700; }
+
+@media (max-width: 1100px) {
+  .exec-bar { grid-template-columns: repeat(3, 1fr); }
+  .chart-row.c2 { grid-template-columns: 1fr; }
+  .kpi-row.c4 { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 780px) {
+  .exec-bar { grid-template-columns: repeat(2, 1fr); }
+  .kpi-row.c3 { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="hdr">
+  <div>
+    <div class="hdr-title">Zara Merchandising Intelligence</div>
+    <div class="hdr-sub">n=252 SKUs · Zara US · Scraped Feb 2024 · Prices in USD</div>
+  </div>
+  <div class="hdr-right">
+    <span class="badge">5 Categories · 2 Gender Sections · 3 Placement Types</span>
+    <button class="btn-toggle" onclick="toggleSidebar()">Methodology &amp; Glossary</button>
+  </div>
+</header>
+
+<!-- SIDEBAR -->
+<aside class="sidebar" id="sidebar">
+  <div class="sb-tabs">
+    <div class="sb-tab active" id="tab-btn-methodology" onclick="switchTab('methodology')">Methodology</div>
+    <div class="sb-tab" id="tab-btn-glossary" onclick="switchTab('glossary')">Glossary</div>
+  </div>
+
+  <div class="sb-pane active" id="tab-methodology">
+    <div class="m-step">
+      <div class="m-step-num">1</div>
+      <h4>Data Overview</h4>
+      <p>Single source: <code>zara.csv</code>, 252 rows, 16 columns. Key analytical fields: Product Position, Promotion, Seasonal, Sales Volume, price, section (MAN/WOMAN), terms (product sub-category), name, description. No major nulls (2 missing descriptions, 1 missing name). All products are categorized as "Clothing" — sub-type differentiation comes from the <code>terms</code> field.</p>
+    </div>
+    <div class="m-step">
+      <div class="m-step-num">2</div>
+      <h4>Placement Analysis</h4>
+      <p>One-way ANOVA tested whether mean Sales Volume differs across the three placement positions. Where the overall test showed directional differences, Bonferroni-corrected pairwise two-sample t-tests were run at adjusted alpha = 0.05 / 3 = 0.0167. The Placement x Promotion interaction was analyzed as a 3x2 contingency table of group means with percentage lift computed relative to the no-promotion baseline.</p>
+    </div>
+    <div class="m-step">
+      <div class="m-step-num">3</div>
+      <h4>Price Elasticity</h4>
+      <p>Log-log OLS regression was run separately for each product sub-category: <code>log(Sales Volume) = a + b * log(price)</code>. The slope coefficient <code>b</code> is the arc price elasticity. R-squared and p-value from the t-test on the slope coefficient are reported. Estimated revenue was computed as <code>price x Sales Volume</code> per SKU, then summed by category.</p>
+    </div>
+    <div class="m-step">
+      <div class="m-step-num">4</div>
+      <h4>Promotional &amp; Seasonal Analysis</h4>
+      <p>Two-sample t-tests compared mean Sales Volume between Promotion=Yes and Promotion=No groups, run at the overall level and separately for MAN and WOMAN sections. The same t-test approach was applied to Seasonal vs. Non-Seasonal. Promotion rate and End-cap placement rate were computed as simple proportions within each Seasonal group.</p>
+    </div>
+    <div class="m-step">
+      <div class="m-step-num">5</div>
+      <h4>Keyword / NLP Analysis</h4>
+      <p>Product name and description fields were concatenated and lowercased. A set of 20 a-priori keywords (material, fit, style, and marketing terms) were flagged via exact string match. For each keyword, a two-sample t-test compared mean Sales Volume and mean Price between products where the keyword is present vs. absent. No stemming or embedding was used due to sample size constraints.</p>
+    </div>
+  </div>
+
+  <div class="sb-pane" id="tab-glossary">
+    <dl>
+      <div class="gl-term">
+        <dt>p-value</dt>
+        <dd>The probability of seeing results at least as extreme as the data, if there is truly no effect. A p-value below 0.05 means there is less than a 5% chance the result occurred by random chance. A high p-value does not prove the absence of an effect; it may reflect insufficient sample size.</dd>
+      </div>
+      <div class="gl-term">
+        <dt>Statistical Significance</dt>
+        <dd>A result is called statistically significant when its p-value falls below a pre-chosen threshold (here, 0.05). It means the observed pattern is unlikely to be due to chance alone. It says nothing about whether the effect is large or practically important.</dd>
+      </div>
+      <div class="gl-term">
+        <dt>ANOVA (Analysis of Variance)</dt>
+        <dd>A test that checks whether the means of three or more groups are statistically different from each other. The F-statistic measures the ratio of between-group variance to within-group variance. A large F with a small p-value indicates at least one group differs from the others.</dd>
+      </div>
+      <div class="gl-term">
+        <dt>Two-Sample t-test</dt>
+        <dd>Compares the means of exactly two groups to determine whether they differ more than would be expected by chance. The t-statistic measures the size of the difference relative to the variability in the data.</dd>
+      </div>
+      <div class="gl-term">
+        <dt>Bonferroni Correction</dt>
+        <dd>When running multiple statistical tests simultaneously, the risk of a false positive increases. The Bonferroni correction divides the significance threshold by the number of tests. Here, 3 pairwise placement comparisons lower the alpha from 0.05 to 0.0167.</dd>
+      </div>
+      <div class="gl-term">
+        <dt>Price Elasticity</dt>
+        <dd>Measures how much demand (Sales Volume) changes in response to a 1% change in price. An elasticity of -0.15 means a 10% price increase leads to roughly a 1.5% decline in volume. Values near zero indicate inelastic demand -- customers do not meaningfully respond to price changes.</dd>
+      </div>
+      <div class="gl-term">
+        <dt>Log-Log OLS Regression</dt>
+        <dd>Both price and sales volume are log-transformed before running Ordinary Least Squares regression. The resulting slope coefficient is directly interpretable as the price elasticity of demand. This approach handles the multiplicative relationship between price and volume better than a linear model.</dd>
+      </div>
+      <div class="gl-term">
+        <dt>R-squared (R2)</dt>
+        <dd>The proportion of variance in Sales Volume explained by price in the regression model. An R2 of 0.037 means price accounts for only 3.7% of the variation in volume -- the remaining 96.3% is driven by other factors not in the model.</dd>
+      </div>
+      <div class="gl-term">
+        <dt>Statistical Power</dt>
+        <dd>The probability that a test correctly detects a real effect. Small samples reduce power -- meaning true effects may be missed. The WOMAN section (n=34) has very low power, which is why even a 23% promo lift is not statistically significant.</dd>
+      </div>
+      <div class="gl-term">
+        <dt>Keyword Lift (%)</dt>
+        <dd>Percentage difference in the mean value (price or volume) for products containing a keyword versus those that do not. Computed as (mean_present - mean_absent) / mean_absent x 100. Positive means the keyword is associated with higher values; negative means lower.</dd>
+      </div>
+    </dl>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main class="main" id="main">
+
+  <!-- EXECUTIVE SUMMARY -->
+  <div class="exec-bar">
+    <div class="exec-card">
+      <div class="ec-label">Finding 1</div>
+      <div class="ec-finding">Placement position does not drive Sales Volume</div>
+      <span class="verdict rejected">Rejected</span>
+    </div>
+    <div class="exec-card">
+      <div class="ec-label">Finding 2</div>
+      <div class="ec-finding">End-cap + Promotion shows a directional +10.7% lift</div>
+      <span class="verdict directional">Directional</span>
+    </div>
+    <div class="exec-card">
+      <div class="ec-label">Finding 3</div>
+      <div class="ec-finding">Jackets alone generate 68% of total estimated revenue</div>
+      <span class="verdict confirmed">Confirmed</span>
+    </div>
+    <div class="exec-card">
+      <div class="ec-label">Finding 4</div>
+      <div class="ec-finding">Promotions produce no statistically significant lift in volume</div>
+      <span class="verdict rejected">Rejected</span>
+    </div>
+    <div class="exec-card">
+      <div class="ec-label">Finding 5</div>
+      <div class="ec-finding">Seasonal items receive no differentiated merchandising treatment</div>
+      <span class="verdict confirmed">Confirmed</span>
+    </div>
+    <div class="exec-card">
+      <div class="ec-label">Finding 6</div>
+      <div class="ec-finding">Keywords reliably signal price tier but not sales volume</div>
+      <span class="verdict confirmed">Confirmed</span>
+    </div>
+  </div>
+
+  <!-- CONTESTED FINDING: PLACEMENT -->
+  <div class="contested-section">
+    <div class="q-label">Contested Question · Placement Analysis</div>
+    <div class="q-text">Does the physical placement of a product (Aisle, End-cap, Front of Store) drive higher sales volume?</div>
+
+    <div class="split-row">
+      <div class="split-panel">
+        <div class="split-panel-hdr panel-hdr-claim">The Claim — Prior Analysis</div>
+        <div class="split-panel-body">
+          <div class="chart-lbl" style="margin-bottom:2px;">Total Revenue by Placement Position</div>
+          <div class="chart-sub">Aisle appears to dominate with $15.5M vs $11.0M for Front of Store.</div>
+          <div id="ch-claim-total" style="height:220px;"></div>
+        </div>
+        <div class="split-panel-note">
+          The prior analysis summed <strong>total revenue (price x volume) by position</strong> and concluded Aisle placement drives the highest sales. This is the error.
+          <ul class="flaw-list" style="margin-top:8px;">
+            <li><span class="flaw-num">1</span>Aisle holds 97 SKUs, End-cap 86, Front of Store only 69. More SKUs in a bucket always produces more total revenue, regardless of per-SKU performance.</li>
+            <li><span class="flaw-num">2</span>The chi-squared tests in the prior analysis measured association between categorical variables (e.g. Promotion vs Section) — not the effect of placement on sales volume. They do not answer the placement question.</li>
+            <li><span class="flaw-num">3</span>No test of mean sales volume per SKU was run. Summing revenue across an unequal number of SKUs is not a valid comparison.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="split-panel">
+        <div class="split-panel-hdr panel-hdr-correct">The Correct Analysis</div>
+        <div class="split-panel-body">
+          <div class="chart-lbl" style="margin-bottom:2px;">Per-SKU Average Revenue and Mean Sales Volume</div>
+          <div class="chart-sub">Once SKU count is controlled for, the gap between positions collapses entirely.</div>
+          <div id="ch-correct-persku" style="height:220px;"></div>
+        </div>
+        <div class="split-panel-note">
+          Dividing total revenue by SKU count gives the per-SKU average: Aisle=$159,602, Front of Store=$158,849, End-cap=$145,889 — a 9% spread, not the 41% implied by the raw totals. Mean unit Sales Volume by position is nearly identical (1,778 to 1,873).
+          <ul class="flaw-list" style="margin-top:8px;">
+            <li><span class="flaw-num ok">A</span>One-way ANOVA on Sales Volume across the three positions: F=0.36, <strong>p=0.70</strong>. Not significant.</li>
+            <li><span class="flaw-num ok">B</span>All three Bonferroni-corrected pairwise t-tests return p &gt; 0.39. No pair differs significantly.</li>
+            <li><span class="flaw-num ok">C</span>The 95-unit mean sales gap (Front of Store vs End-cap) is less than 14% of one standard deviation (SD=698).</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="verdict-bar">
+      <div class="verdict-bar-label">Verdict</div>
+      <div class="verdict-bar-text">Placement position does <strong>not</strong> drive sales volume. The prior conclusion was an artifact of comparing positions with unequal SKU counts using raw revenue totals rather than per-SKU means. When the correct metric (mean Sales Volume per SKU) is used and a formal statistical test applied, no position outperforms another. The claim that Aisle generates the most sales does not hold.</div>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- SECTION 1: PLACEMENT -->
+  <div class="section">
+    <div class="sec-eyebrow">Section 1 of 4 · Merchandising</div>
+    <div class="sec-headline">Physical placement has <span class="hl">no measurable effect</span> on volume. End-cap earns its space only when paired with a promotion.</div>
+
+    <div class="kpi-row c4">
+      <div class="kpi">
+        <div class="kpi-lbl">Front of Store Mean Sales</div>
+        <div class="kpi-val">1,873</div>
+        <div class="kpi-note">n=69 SKUs</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">Aisle Mean Sales</div>
+        <div class="kpi-val">1,829</div>
+        <div class="kpi-note">n=97 SKUs</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">End-cap Mean Sales</div>
+        <div class="kpi-val">1,778</div>
+        <div class="kpi-note">n=86 SKUs</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">ANOVA p-value</div>
+        <div class="kpi-val neutral">0.70</div>
+        <div class="kpi-note">Not significant (threshold: 0.05)</div>
+      </div>
+    </div>
+
+    <div class="chart-row c2">
+      <div class="chart-card">
+        <div class="chart-lbl">Mean Sales Volume by Placement Position</div>
+        <div class="chart-sub">Error bars show ± 1 standard error. Differences are not statistically significant.</div>
+        <div id="ch-placement-bar" style="height:240px;"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-lbl">Promotion Lift by Placement Position</div>
+        <div class="chart-sub">Grouped by promotion status. Only End-cap shows a positive promo interaction (+10.7%).</div>
+        <div id="ch-placement-promo" style="height:240px;"></div>
+      </div>
+    </div>
+
+    <div class="insight"><strong>Key takeaway:</strong> The 95-unit gap between the highest and lowest placement position (Front of Store vs End-cap) is statistically indistinguishable from noise. If Zara allocates labor or cost to front-of-store rotations for volume goals, the data does not support that investment. The only viable placement strategy is End-cap conditional on a concurrent promotion.</div>
+
+    <div class="stat-block">
+      <div class="stat-hdr" onclick="toggleStat('s1')">
+        <span class="stat-hdr-label">View Statistical Details</span>
+        <span class="stat-arrow" id="arr-s1">&#9660;</span>
+      </div>
+      <div class="stat-body" id="body-s1">
+        <p style="font-size:11px;color:var(--muted);margin-bottom:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">One-Way ANOVA</p>
+        <table class="st">
+          <tr><th>Statistic</th><th>Value</th><th>Interpretation</th></tr>
+          <tr><td>F-statistic</td><td>0.36</td><td>Near 1.0 — between-group variance is no larger than within-group variance</td></tr>
+          <tr><td>p-value</td><td>0.7005</td><td>70% chance of seeing this result by random chance — not significant</td></tr>
+          <tr><td>Groups</td><td>3</td><td>Aisle, End-cap, Front of Store</td></tr>
+          <tr><td>Total n</td><td>252</td><td></td></tr>
+        </table>
+        <p style="font-size:11px;color:var(--muted);margin: 12px 0 8px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Pairwise t-tests (Bonferroni corrected, alpha = 0.0167)</p>
+        <table class="st">
+          <tr><th>Comparison</th><th>t-statistic</th><th>p-value</th><th>Significant</th></tr>
+          <tr><td>Aisle vs End-cap</td><td>0.49</td><td>0.622</td><td><span class="dot no"></span>No</td></tr>
+          <tr><td>Aisle vs Front of Store</td><td>-0.39</td><td>0.695</td><td><span class="dot no"></span>No</td></tr>
+          <tr><td>End-cap vs Front of Store</td><td>-0.85</td><td>0.398</td><td><span class="dot no"></span>No</td></tr>
+        </table>
+        <p style="font-size:11px;color:var(--muted);margin:12px 0 8px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Position x Promotion Interaction</p>
+        <table class="st">
+          <tr><th>Position</th><th>No Promotion</th><th>With Promotion</th><th>Lift</th></tr>
+          <tr><td>Aisle</td><td>1,862</td><td>1,793</td><td style="color:var(--negative);">-3.7%</td></tr>
+          <tr><td>End-cap</td><td>1,690</td><td>1,870</td><td style="color:var(--positive);">+10.7%</td></tr>
+          <tr><td>Front of Store</td><td>1,919</td><td>1,820</td><td style="color:var(--negative);">-5.1%</td></tr>
+        </table>
+        <p class="note-small">Interaction lifts are not formally significance-tested due to small sub-group sizes. Treat as directional only.</p>
+      </div>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- SECTION 2: PRICING -->
+  <div class="section">
+    <div class="sec-eyebrow">Section 2 of 4 · Pricing</div>
+    <div class="sec-headline">Demand is <span class="hl">broadly price-inelastic</span> across all categories. Jackets dominate revenue on price, not volume.</div>
+
+    <div class="kpi-row c4">
+      <div class="kpi">
+        <div class="kpi-lbl">Jackets Revenue Share</div>
+        <div class="kpi-val pos">68.2%</div>
+        <div class="kpi-note">Avg price $105.8 vs $63.3 for others</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">Jacket Price Elasticity</div>
+        <div class="kpi-val">-0.149</div>
+        <div class="kpi-note">Only significant category (p=0.024)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">Sweater Elasticity</div>
+        <div class="kpi-val neutral">-0.002</div>
+        <div class="kpi-note">Effectively zero (p=0.988)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">T-shirt Elasticity</div>
+        <div class="kpi-val neutral">+0.064</div>
+        <div class="kpi-note">Not significant (p=0.663)</div>
+      </div>
+    </div>
+
+    <div class="chart-row c2">
+      <div class="chart-card">
+        <div class="chart-lbl">Price Elasticity by Category</div>
+        <div class="chart-sub">Solid fill = statistically significant (p &lt; 0.05). Muted fill = not significant. Elasticity near zero means price has no detectable effect on volume.</div>
+        <div id="ch-elasticity" style="height:240px;"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-lbl">Revenue vs. Volume: Category Positioning</div>
+        <div class="chart-sub">Bubble size represents total estimated revenue (price x volume). Vertical axis is avg sales volume, horizontal axis is avg price. All categories sell similar volumes -- price creates revenue separation.</div>
+        <div id="ch-bubble" style="height:240px;"></div>
+      </div>
+    </div>
+
+    <div class="insight"><strong>Key takeaway:</strong> Categories sell at nearly identical volumes (1,665 to 1,868 units on average). The entire revenue hierarchy is driven by price, not demand. A 10% price cut on jackets, the only elastically-responsive category, returns only about 1.5% volume uplift -- a poor trade. Jacket margin must be defended.</div>
+
+    <div class="stat-block">
+      <div class="stat-hdr" onclick="toggleStat('s2')">
+        <span class="stat-hdr-label">View Statistical Details</span>
+        <span class="stat-arrow" id="arr-s2">&#9660;</span>
+      </div>
+      <div class="stat-body" id="body-s2">
+        <p style="font-size:11px;color:var(--muted);margin-bottom:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Log-Log OLS Price Elasticity by Category</p>
+        <table class="st">
+          <tr><th>Category</th><th>n</th><th>Elasticity</th><th>R-squared</th><th>p-value</th><th>Significant</th></tr>
+          <tr><td>Jackets</td><td>140</td><td>-0.149</td><td>0.037</td><td>0.024</td><td><span class="dot yes"></span>Yes</td></tr>
+          <tr><td>Shoes</td><td>31</td><td>-0.074</td><td>0.011</td><td>0.583</td><td><span class="dot no"></span>No</td></tr>
+          <tr><td>Sweaters</td><td>41</td><td>-0.002</td><td>0.000</td><td>0.988</td><td><span class="dot no"></span>No</td></tr>
+          <tr><td>Jeans</td><td>8</td><td>+0.048</td><td>0.005</td><td>0.869</td><td><span class="dot no"></span>No</td></tr>
+          <tr><td>T-shirts</td><td>32</td><td>+0.064</td><td>0.006</td><td>0.663</td><td><span class="dot no"></span>No</td></tr>
+        </table>
+        <p style="font-size:11px;color:var(--muted);margin:12px 0 8px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Revenue vs Volume Decomposition</p>
+        <table class="st">
+          <tr><th>Category</th><th>n</th><th>Avg Price ($)</th><th>Avg Volume</th><th>Total Revenue ($)</th><th>Revenue Share</th></tr>
+          <tr><td>Jackets</td><td>140</td><td>105.8</td><td>1,853</td><td>26,581,816</td><td style="font-weight:700;color:var(--blue);">68.2%</td></tr>
+          <tr><td>Sweaters</td><td>41</td><td>54.9</td><td>1,835</td><td>4,090,632</td><td>10.5%</td></tr>
+          <tr><td>Shoes</td><td>31</td><td>64.9</td><td>1,868</td><td>3,754,838</td><td>9.6%</td></tr>
+          <tr><td>T-shirts</td><td>32</td><td>67.4</td><td>1,676</td><td>3,696,806</td><td>9.5%</td></tr>
+          <tr><td>Jeans</td><td>8</td><td>63.9</td><td>1,665</td><td>864,385</td><td>2.2%</td></tr>
+        </table>
+        <p class="note-small">Revenue is estimated from scraped price and recorded Sales Volume. Not verified against actual Zara financial data.</p>
+      </div>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- SECTION 3: PROMOTIONS & SEASONALITY -->
+  <div class="section">
+    <div class="sec-eyebrow">Section 3 of 4 · Promotions &amp; Seasonality</div>
+    <div class="sec-headline">Promotions are <span class="hl">statistically inert</span> for MAN. A large WOMAN lift signal exists but the sample is too small to confirm.</div>
+
+    <div class="kpi-row c4">
+      <div class="kpi">
+        <div class="kpi-lbl">Overall Promo Lift</div>
+        <div class="kpi-val neutral">+0.4%</div>
+        <div class="kpi-note">p=0.94, not significant</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">MAN Section Promo Lift</div>
+        <div class="kpi-val neg">-2.9%</div>
+        <div class="kpi-note">p=0.56, n=218</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">WOMAN Section Promo Lift</div>
+        <div class="kpi-val warn">+23.4%</div>
+        <div class="kpi-note">p=0.16, n=34 (underpowered)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">Seasonal vs Non-Seasonal</div>
+        <div class="kpi-val neutral">-0.2%</div>
+        <div class="kpi-note">Sales difference, p=0.96</div>
+      </div>
+    </div>
+
+    <div class="chart-row c2">
+      <div class="chart-card">
+        <div class="chart-lbl">Mean Sales Volume: Promotion vs No Promotion</div>
+        <div class="chart-sub">Grouped by section. WOMAN section (orange) shows directional lift but is underpowered (n=34). MAN is effectively flat.</div>
+        <div id="ch-promo" style="height:260px;"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-lbl">Seasonal vs Non-Seasonal: Promotion Rate and End-cap Rate</div>
+        <div class="chart-sub">Seasonal items receive no preferential placement or promotion versus evergreen items -- a gap in inventory management strategy.</div>
+        <div id="ch-seasonal" style="height:260px;"></div>
+      </div>
+    </div>
+
+    <div class="insight"><strong>Key takeaway:</strong> Promotions consume margin without generating volume in the dominant MAN section. The WOMAN segment is the only place with a directionally meaningful response (+23.4%), but 34 observations cannot support a business decision. Seasonal items are treated identically to evergreen items in both promotion rate (47.7% vs 47.6%) and End-cap placement (32.8% vs 35.5%) -- there is no clearance-driven escalation strategy in the data.</div>
+
+    <div class="stat-block">
+      <div class="stat-hdr" onclick="toggleStat('s3')">
+        <span class="stat-hdr-label">View Statistical Details</span>
+        <span class="stat-arrow" id="arr-s3">&#9660;</span>
+      </div>
+      <div class="stat-body" id="body-s3">
+        <p style="font-size:11px;color:var(--muted);margin-bottom:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Two-Sample t-tests: Promotion Effect on Sales Volume</p>
+        <table class="st">
+          <tr><th>Segment</th><th>Promo=Yes Mean</th><th>Promo=No Mean</th><th>Lift</th><th>t-stat</th><th>p-value</th><th>Significant</th></tr>
+          <tr><td>Overall</td><td>1,827</td><td>1,821</td><td>+0.4%</td><td>0.08</td><td>0.940</td><td><span class="dot no"></span>No</td></tr>
+          <tr><td>MAN (n=218)</td><td>1,789</td><td>1,843</td><td style="color:var(--negative);">-2.9%</td><td>-0.58</td><td>0.561</td><td><span class="dot no"></span>No</td></tr>
+          <tr><td>WOMAN (n=34)</td><td>2,059</td><td>1,669</td><td style="color:var(--warning);">+23.4%</td><td>1.45</td><td>0.158</td><td><span class="dot no"></span>No (underpowered)</td></tr>
+        </table>
+        <p style="font-size:11px;color:var(--muted);margin:12px 0 8px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Seasonal Item Treatment</p>
+        <table class="st">
+          <tr><th>Metric</th><th>Seasonal (n=128)</th><th>Non-Seasonal (n=124)</th><th>Difference</th></tr>
+          <tr><td>Mean Sales Volume</td><td>1,822</td><td>1,826</td><td>-4 units (p=0.96)</td></tr>
+          <tr><td>Promotion Rate</td><td>47.7%</td><td>47.6%</td><td>+0.1 pp</td></tr>
+          <tr><td>End-cap Rate</td><td>32.8%</td><td>35.5%</td><td>-2.7 pp (seasonal gets fewer end-caps)</td></tr>
+        </table>
+        <p class="note-small">pp = percentage points. Two-sample t-test for Sales Volume: t=-0.05, p=0.964.</p>
+      </div>
+    </div>
+  </div>
+
+  <hr class="divider">
+
+  <!-- SECTION 4: NLP -->
+  <div class="section">
+    <div class="sec-eyebrow">Section 4 of 4 · Text &amp; Keyword Signals</div>
+    <div class="sec-headline">Descriptive keywords <span class="hl">reliably predict price tier</span> but do not move volume at this sample size.</div>
+
+    <div class="kpi-row c3">
+      <div class="kpi">
+        <div class="kpi-lbl">Blazer Price Premium</div>
+        <div class="kpi-val pos">+77.8%</div>
+        <div class="kpi-note">$151 vs $85 avg (p=0.00, sig.)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">"Basic" Price Discount</div>
+        <div class="kpi-val neg">-70.3%</div>
+        <div class="kpi-note">$26 vs $88 avg (p=0.00, sig.)</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-lbl">Significant Volume Keywords</div>
+        <div class="kpi-val neutral">0 of 20</div>
+        <div class="kpi-note">No keyword predicts volume (p&lt;0.05)</div>
+      </div>
+    </div>
+
+    <div class="chart-row c2">
+      <div class="chart-card">
+        <div class="chart-lbl">Keyword Price Premium vs Absent Products</div>
+        <div class="chart-sub">Solid fill = statistically significant (p &lt; 0.05). Muted fill = directional only. Keywords are product-type markers that correlate with price tier.</div>
+        <div id="ch-kw-price" style="height:420px;"></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-lbl">Keyword Volume Lift vs Absent Products</div>
+        <div class="chart-sub">All values muted -- no keyword produces a statistically significant volume difference. Sample size limits power to detect text effects on volume.</div>
+        <div id="ch-kw-vol" style="height:420px;"></div>
+      </div>
+    </div>
+
+    <div class="insight"><strong>Key takeaway:</strong> "Blazer," "suit," "straight fit," and "leather" are associated with 40-78% price premiums and are statistically significant. These are product-type signals, not standalone marketing words -- calling something a "blazer" reflects what it is, not just how it is described. Practically, NLP on name and description can auto-segment the assortment by expected price tier for pricing audits and assortment planning. The term "basic" is a red flag: it is associated with $26 average prices and should not appear in descriptions for products intended to hold a higher price point.</div>
+
+    <div class="stat-block">
+      <div class="stat-hdr" onclick="toggleStat('s4')">
+        <span class="stat-hdr-label">View Statistical Details</span>
+        <span class="stat-arrow" id="arr-s4">&#9660;</span>
+      </div>
+      <div class="stat-body" id="body-s4">
+        <p style="font-size:11px;color:var(--muted);margin-bottom:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Keyword Price Analysis (sorted by lift)</p>
+        <table class="st">
+          <tr><th>Keyword</th><th>n Present</th><th>Price w/ Keyword</th><th>Price w/o Keyword</th><th>Lift %</th><th>p-value</th><th>Significant</th></tr>
+          <tr><td>blazer</td><td>5</td><td>$151.00</td><td>$84.94</td><td style="color:var(--positive);">+77.8%</td><td>0.001</td><td><span class="dot yes"></span>Yes</td></tr>
+          <tr><td>pocket</td><td>159</td><td>$102.67</td><td>$58.18</td><td style="color:var(--positive);">+76.5%</td><td>&lt;0.001</td><td><span class="dot yes"></span>Yes</td></tr>
+          <tr><td>straight fit</td><td>8</td><td>$145.36</td><td>$84.31</td><td style="color:var(--positive);">+72.4%</td><td>&lt;0.001</td><td><span class="dot yes"></span>Yes</td></tr>
+          <tr><td>suit</td><td>12</td><td>$139.08</td><td>$83.61</td><td style="color:var(--positive);">+66.3%</td><td>&lt;0.001</td><td><span class="dot yes"></span>Yes</td></tr>
+          <tr><td>linen</td><td>5</td><td>$125.18</td><td>$85.46</td><td style="color:var(--positive);">+46.5%</td><td>0.090</td><td><span class="dot no"></span>No</td></tr>
+          <tr><td>leather</td><td>37</td><td>$115.26</td><td>$81.26</td><td style="color:var(--positive);">+41.8%</td><td>&lt;0.001</td><td><span class="dot yes"></span>Yes</td></tr>
+          <tr><td>button</td><td>123</td><td>$99.27</td><td>$73.84</td><td style="color:var(--positive);">+34.5%</td><td>&lt;0.001</td><td><span class="dot yes"></span>Yes</td></tr>
+          <tr><td>zip</td><td>72</td><td>$104.25</td><td>$79.06</td><td style="color:var(--positive);">+31.9%</td><td>&lt;0.001</td><td><span class="dot yes"></span>Yes</td></tr>
+          <tr><td>cotton</td><td>18</td><td>$71.48</td><td>$87.39</td><td style="color:var(--negative);">-18.2%</td><td>0.210</td><td><span class="dot no"></span>No</td></tr>
+          <tr><td>basic</td><td>8</td><td>$26.17</td><td>$88.22</td><td style="color:var(--negative);">-70.3%</td><td>&lt;0.001</td><td><span class="dot yes"></span>Yes</td></tr>
+        </table>
+        <p style="font-size:11px;color:var(--muted);margin:12px 0 8px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;">Keyword Volume Analysis (none significant)</p>
+        <table class="st">
+          <tr><th>Keyword</th><th>n Present</th><th>Volume w/ Keyword</th><th>Volume w/o Keyword</th><th>Lift %</th><th>p-value</th></tr>
+          <tr><td>basic</td><td>8</td><td>2,163</td><td>1,813</td><td>+19.3%</td><td>0.160</td></tr>
+          <tr><td>faux leather</td><td>16</td><td>2,133</td><td>1,803</td><td>+18.4%</td><td>0.072</td></tr>
+          <tr><td>adjustable</td><td>24</td><td>1,593</td><td>1,848</td><td>-13.8%</td><td>0.090</td></tr>
+          <tr><td>blazer</td><td>5</td><td>1,394</td><td>1,832</td><td>-23.9%</td><td>0.170</td></tr>
+        </table>
+        <p class="note-small">All 20 tested keywords return p &gt; 0.05 for volume. A larger dataset (500+ SKUs) would be needed to reliably detect text effects on volume given current variance.</p>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ── HELPERS ──────────────────────────────────────────────
+const cfg = {responsive: true, displayModeBar: false};
+
+const baseLayout = {
+  paper_bgcolor: 'white',
+  plot_bgcolor: 'white',
+  font: {family: "'Segoe UI', Arial, sans-serif", size: 11, color: '#607d8b'},
+  margin: {t: 8, r: 16, b: 40, l: 16}
+};
+
+function navy(a) { return `rgba(15,39,68,${a||1})`; }
+function blue(a) { return `rgba(21,101,192,${a||1})`; }
+
+// ── SIDEBAR ───────────────────────────────────────────────
+function toggleSidebar() {
+  const sb = document.getElementById('sidebar');
+  const main = document.getElementById('main');
+  sb.classList.toggle('hidden');
+  main.classList.toggle('wide');
+  setTimeout(() => Plotly.Plots.resize(document.querySelectorAll('.js-plotly-plot')), 320);
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.sb-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.sb-pane').forEach(p => p.classList.remove('active'));
+  document.getElementById('tab-btn-' + name).classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+function toggleStat(id) {
+  const body = document.getElementById('body-' + id);
+  const arr  = document.getElementById('arr-' + id);
+  body.classList.toggle('open');
+  arr.classList.toggle('open');
+}
+
+// ── CONTESTED: Claim Chart (Total Revenue) ────────────────
+(function() {
+  const pos = ['Front of Store', 'End-cap', 'Aisle'];
+  const totals = [10960572, 12546466, 15481438];
+  const ns = [69, 86, 97];
+
+  Plotly.newPlot('ch-claim-total', [{
+    type: 'bar', orientation: 'h',
+    y: pos, x: totals,
+    marker: { color: ['rgba(198,40,40,0.3)','rgba(198,40,40,0.5)','rgba(198,40,40,0.85)'] },
+    text: totals.map(v => '$' + (v/1e6).toFixed(1) + 'M'),
+    textposition: 'inside', insidetextanchor: 'middle',
+    textfont: { color: 'white', size: 11, weight: 'bold' },
+    customdata: ns,
+    hovertemplate: '<b>%{y}</b><br>Total Revenue: $%{x:,.0f}<br>SKU count: %{customdata}<extra></extra>'
+  }], {
+    ...baseLayout,
+    margin: { t: 8, r: 30, b: 40, l: 110 },
+    xaxis: { title: 'Total Revenue ($)', tickformat: '$,.0f', gridcolor: '#eceff1' },
+    annotations: [
+      { x: 15481438, y: 'Aisle', text: 'n=97 SKUs', showarrow: false, xanchor: 'left', xshift: 6, font: { size: 10, color: '#c62828' } },
+      { x: 12546466, y: 'End-cap', text: 'n=86', showarrow: false, xanchor: 'left', xshift: 6, font: { size: 10, color: '#c62828' } },
+      { x: 10960572, y: 'Front of Store', text: 'n=69', showarrow: false, xanchor: 'left', xshift: 6, font: { size: 10, color: '#c62828' } }
+    ]
+  }, cfg);
+})();
+
+// ── CONTESTED: Correct Chart (Per-SKU + Volume) ───────────
+(function() {
+  const pos = ['Front of Store', 'End-cap', 'Aisle'];
+
+  Plotly.newPlot('ch-correct-persku', [
+    {
+      name: 'Avg Revenue per SKU ($)',
+      type: 'bar', orientation: 'h',
+      y: pos, x: [158849, 145889, 159602],
+      marker: { color: ['rgba(21,101,192,0.55)','rgba(21,101,192,0.35)','rgba(21,101,192,0.55)'] },
+      text: ['$158.8K', '$145.9K', '$159.6K'],
+      textposition: 'inside', insidetextanchor: 'middle',
+      textfont: { color: 'white', size: 10 },
+      xaxis: 'x', yaxis: 'y',
+      hovertemplate: '<b>%{y}</b><br>Per-SKU Revenue: $%{x:,.0f}<extra></extra>'
+    },
+    {
+      name: 'Mean Sales Volume (units)',
+      type: 'bar', orientation: 'h',
+      y: pos, x: [1873, 1778, 1829],
+      marker: { color: ['rgba(46,125,50,0.55)','rgba(46,125,50,0.35)','rgba(46,125,50,0.55)'] },
+      text: ['1,873', '1,778', '1,829'],
+      textposition: 'inside', insidetextanchor: 'middle',
+      textfont: { color: 'white', size: 10 },
+      xaxis: 'x2', yaxis: 'y',
+      hovertemplate: '<b>%{y}</b><br>Mean Sales Volume: %{x:,} units<extra></extra>'
+    }
+  ], {
+    ...baseLayout,
+    barmode: 'group',
+    margin: { t: 8, r: 16, b: 50, l: 110 },
+    grid: { rows: 1, columns: 2, pattern: 'independent' },
+    xaxis:  { title: 'Per-SKU Revenue ($)', domain: [0, 0.47], gridcolor: '#eceff1', tickformat: '$,.0f', range: [120000, 180000] },
+    xaxis2: { title: 'Mean Sales Volume', domain: [0.53, 1], gridcolor: '#eceff1', range: [1600, 2000] },
+    legend: { orientation: 'h', y: -0.3, font: { size: 10 } },
+    annotations: [{ x: 0.5, y: 1.05, xref: 'paper', yref: 'paper', text: 'ANOVA p=0.70 — no significant difference', showarrow: false, font: { size: 11, color: '#c62828', weight: 'bold' }, xanchor: 'center' }]
+  }, cfg);
+})();
+
+// ── CHART 1: Placement Bar ────────────────────────────────
+(function() {
+  const positions = ['End-cap', 'Aisle', 'Front of Store'];
+  const means     = [1778, 1829, 1873];
+  const sems      = [668/Math.sqrt(86), 711/Math.sqrt(97), 721/Math.sqrt(69)];
+
+  Plotly.newPlot('ch-placement-bar', [{
+    type: 'bar',
+    orientation: 'h',
+    y: positions,
+    x: means,
+    error_x: {type: 'data', array: sems, visible: true, color: '#90a4ae', thickness: 1.5, width: 5},
+    marker: {color: ['#90a4ae','#607d8b','#455a64']},
+    text: means.map(v => v.toLocaleString()),
+    textposition: 'inside',
+    insidetextanchor: 'middle',
+    textfont: {color: 'white', size: 12, weight: 'bold'},
+    hovertemplate: '<b>%{y}</b><br>Mean Sales: %{x:,}<extra></extra>'
+  }], {
+    ...baseLayout,
+    margin: {t: 8, r: 40, b: 40, l: 110},
+    xaxis: {title: 'Mean Sales Volume (units)', range: [1500, 2100], gridcolor: '#eceff1'},
+    yaxis: {automargin: true},
+    shapes: [{type: 'line', x0: 1823, x1: 1823, y0: -0.5, y1: 2.5, line: {color: '#e53935', width: 1.5, dash: 'dot'}}],
+    annotations: [{x: 1823, y: 2.5, text: 'Overall mean: 1,824', showarrow: false, font: {size: 10, color: '#e53935'}, xanchor: 'left', yanchor: 'bottom', xshift: 4}]
+  }, cfg);
+})();
+
+// ── CHART 2: Placement x Promotion ────────────────────────
+(function() {
+  const positions = ['Aisle', 'End-cap', 'Front of Store'];
+  const noPromo   = [1862, 1690, 1919];
+  const yesPromo  = [1793, 1870, 1820];
+  const lifts     = ['-3.7%', '+10.7%', '-5.1%'];
+
+  Plotly.newPlot('ch-placement-promo', [
+    {
+      name: 'No Promotion',
+      type: 'bar',
+      x: positions,
+      y: noPromo,
+      marker: {color: '#b0bec5'},
+      hovertemplate: '<b>%{x} – No Promo</b><br>Sales: %{y:,}<extra></extra>'
+    },
+    {
+      name: 'With Promotion',
+      type: 'bar',
+      x: positions,
+      y: yesPromo,
+      marker: {color: [blue(0.4), blue(1), blue(0.4)]},
+      hovertemplate: '<b>%{x} – Promo</b><br>Sales: %{y:,}<extra></extra>'
+    }
+  ], {
+    ...baseLayout,
+    barmode: 'group',
+    margin: {t: 8, r: 16, b: 40, l: 50},
+    xaxis: {tickfont: {size: 11}},
+    yaxis: {title: 'Mean Sales Volume', range: [1400, 2100], gridcolor: '#eceff1'},
+    legend: {orientation: 'h', y: -0.25, font: {size: 11}},
+    annotations: positions.map((p, i) => ({
+      x: p, y: Math.max(noPromo[i], yesPromo[i]) + 60,
+      text: lifts[i],
+      showarrow: false,
+      font: {size: 11, color: lifts[i].startsWith('+') ? '#2e7d32' : '#c62828', weight: 'bold'},
+      xanchor: 'center'
+    }))
+  }, cfg);
+})();
+
+// ── CHART 3: Price Elasticity ──────────────────────────────
+(function() {
+  const cats   = ['T-shirts', 'Jeans', 'Sweaters', 'Shoes', 'Jackets'];
+  const elast  = [0.064, 0.048, -0.002, -0.074, -0.149];
+  const pvals  = [0.663, 0.869, 0.988, 0.583, 0.024];
+  const colors = elast.map((e, i) => {
+    const sig = pvals[i] < 0.05;
+    if (e < 0) return sig ? '#c62828' : 'rgba(198,40,40,0.25)';
+    return sig ? '#2e7d32' : 'rgba(46,125,50,0.25)';
+  });
+  const textColors = elast.map((e, i) => pvals[i] < 0.05 ? 'white' : '#607d8b');
+
+  Plotly.newPlot('ch-elasticity', [{
+    type: 'bar',
+    orientation: 'h',
+    y: cats,
+    x: elast,
+    marker: {color: colors},
+    text: elast.map((e, i) => `${e.toFixed(3)} ${pvals[i]<0.05 ? '(sig.)' : ''}`),
+    textposition: 'outside',
+    textfont: {size: 11},
+    hovertemplate: '<b>%{y}</b><br>Elasticity: %{x:.3f}<extra></extra>'
+  }], {
+    ...baseLayout,
+    margin: {t: 8, r: 120, b: 40, l: 70},
+    xaxis: {title: 'Price Elasticity of Demand', zeroline: true, zerolinecolor: '#1a1a2e', zerolinewidth: 1.5, gridcolor: '#eceff1', range: [-0.25, 0.15]},
+    yaxis: {automargin: true},
+    shapes: [{type: 'line', x0: 0, x1: 0, y0: -0.5, y1: 4.5, line: {color: '#37474f', width: 1.2}}]
+  }, cfg);
+})();
+
+// ── CHART 4: Revenue vs Volume Bubble ─────────────────────
+(function() {
+  const cats    = ['Jackets', 'Sweaters', 'Shoes', 'T-shirts', 'Jeans'];
+  const prices  = [105.8, 54.9, 64.9, 67.4, 63.9];
+  const vols    = [1853, 1835, 1868, 1676, 1665];
+  const revs    = [68.2, 10.5, 9.6, 9.5, 2.2];
+  const colors  = ['#0f2744','#1565c0','#1e88e5','#64b5f6','#90caf9'];
+
+  Plotly.newPlot('ch-bubble', [{
+    type: 'scatter',
+    mode: 'markers+text',
+    x: prices,
+    y: vols,
+    text: cats,
+    textposition: cats.map((c,i) => i===0 ? 'top center' : 'bottom center'),
+    marker: {
+      size: revs.map(r => Math.sqrt(r) * 9),
+      color: colors,
+      opacity: 0.85,
+      line: {color: 'white', width: 1.5}
+    },
+    customdata: revs.map((r, i) => [cats[i], r, prices[i], vols[i]]),
+    hovertemplate: '<b>%{customdata[0]}</b><br>Revenue share: %{customdata[1]}%<br>Avg price: $%{customdata[2]}<br>Avg volume: %{customdata[3]:,}<extra></extra>'
+  }], {
+    ...baseLayout,
+    margin: {t: 8, r: 20, b: 50, l: 60},
+    xaxis: {title: 'Average Price ($)', gridcolor: '#eceff1', range: [30, 130]},
+    yaxis: {title: 'Average Sales Volume', gridcolor: '#eceff1', range: [1500, 2000]},
+    annotations: [{
+      x: 0.98, y: 0.02, xref: 'paper', yref: 'paper',
+      text: 'Bubble size = Revenue share',
+      showarrow: false,
+      font: {size: 10, color: '#90a4ae'},
+      xanchor: 'right'
+    }]
+  }, cfg);
+})();
+
+// ── CHART 5: Promo by Section ─────────────────────────────
+(function() {
+  const segments = ['Overall', 'MAN', 'WOMAN'];
+  const noPromo  = [1821, 1843, 1669];
+  const yesPromo = [1827, 1789, 2059];
+  const pvals    = [0.94, 0.56, 0.16];
+  const colorsNo  = ['#b0bec5', '#78909c', '#b0bec5'];
+  const colorsYes = [blue(0.5), blue(0.5), '#e65100'];
+
+  Plotly.newPlot('ch-promo', [
+    {
+      name: 'No Promotion',
+      type: 'bar',
+      x: segments,
+      y: noPromo,
+      marker: {color: colorsNo},
+      hovertemplate: '<b>%{x} – No Promo</b><br>%{y:,}<extra></extra>'
+    },
+    {
+      name: 'With Promotion',
+      type: 'bar',
+      x: segments,
+      y: yesPromo,
+      marker: {color: colorsYes},
+      hovertemplate: '<b>%{x} – Promo</b><br>%{y:,}<extra></extra>'
+    }
+  ], {
+    ...baseLayout,
+    barmode: 'group',
+    margin: {t: 8, r: 16, b: 50, l: 55},
+    xaxis: {tickfont: {size: 12}},
+    yaxis: {title: 'Mean Sales Volume', range: [1400, 2300], gridcolor: '#eceff1'},
+    legend: {orientation: 'h', y: -0.3, font: {size: 11}},
+    annotations: [
+      {x: 'Overall', y: 1890, text: 'p=0.94', showarrow: false, font: {size: 10, color: '#9e9e9e'}, xanchor: 'center'},
+      {x: 'MAN',     y: 1910, text: 'p=0.56', showarrow: false, font: {size: 10, color: '#9e9e9e'}, xanchor: 'center'},
+      {x: 'WOMAN',   y: 2140, text: 'p=0.16\n(n=34)', showarrow: false, font: {size: 10, color: '#e65100', weight: 'bold'}, xanchor: 'center'},
+    ]
+  }, cfg);
+})();
+
+// ── CHART 6: Seasonal Treatment ───────────────────────────
+(function() {
+  Plotly.newPlot('ch-seasonal', [
+    {
+      name: 'Promotion Rate',
+      type: 'bar',
+      x: ['Seasonal', 'Non-Seasonal'],
+      y: [47.7, 47.6],
+      marker: {color: [blue(0.7), blue(0.3)]},
+      text: ['47.7%', '47.6%'],
+      textposition: 'inside',
+      insidetextanchor: 'middle',
+      textfont: {color: 'white', size: 12},
+      hovertemplate: '<b>%{x}</b><br>Promotion rate: %{y}%<extra></extra>'
+    },
+    {
+      name: 'End-cap Rate',
+      type: 'bar',
+      x: ['Seasonal', 'Non-Seasonal'],
+      y: [32.8, 35.5],
+      marker: {color: [navy(0.7), navy(0.3)]},
+      text: ['32.8%', '35.5%'],
+      textposition: 'inside',
+      insidetextanchor: 'middle',
+      textfont: {color: 'white', size: 12},
+      hovertemplate: '<b>%{x}</b><br>End-cap rate: %{y}%<extra></extra>'
+    }
+  ], {
+    ...baseLayout,
+    barmode: 'group',
+    margin: {t: 8, r: 16, b: 50, l: 50},
+    xaxis: {tickfont: {size: 12}},
+    yaxis: {title: 'Rate (%)', range: [0, 65], gridcolor: '#eceff1'},
+    legend: {orientation: 'h', y: -0.3, font: {size: 11}},
+    annotations: [{
+      x: 0.5, y: 58, xref: 'paper',
+      text: 'Seasonal items get fewer end-caps, not more',
+      showarrow: false,
+      font: {size: 11, color: '#c62828', style: 'italic'},
+      xanchor: 'center'
+    }]
+  }, cfg);
+})();
+
+// ── CHART 7: Keyword Price Premium ────────────────────────
+(function() {
+  const kws    = ['blazer','pocket','straight fit','suit','linen','leather','button','zip','oversized','wool','faux leather','adjustable','viscose','slim fit','relaxed','denim','limited edition','puffer','cotton','basic'];
+  const lifts  = [77.77,76.49,72.41,66.33,46.47,41.84,34.45,31.86,31.07,23.13,22.07,18.36,12.94,7.47,7.28,5.40,4.70,0.75,-18.21,-70.33];
+  const pvals  = [0.001,0.001,0.001,0.001,0.09,0.001,0.001,0.001,0.16,0.08,0.16,0.16,0.61,0.79,0.58,0.74,0.80,0.97,0.21,0.001];
+
+  const colors = lifts.map((l, i) => {
+    const sig = pvals[i] < 0.05;
+    if (l >= 0) return sig ? '#1565c0' : 'rgba(21,101,192,0.2)';
+    return sig ? '#c62828' : 'rgba(198,40,40,0.2)';
+  });
+
+  // Sort by lift descending (already sorted)
+  const kwRev = [...kws].reverse();
+  const liftRev = [...lifts].reverse();
+  const colRev = [...colors].reverse();
+  const pvRev = [...pvals].reverse();
+
+  Plotly.newPlot('ch-kw-price', [{
+    type: 'bar',
+    orientation: 'h',
+    y: kwRev,
+    x: liftRev,
+    marker: {color: colRev},
+    customdata: pvRev,
+    hovertemplate: '<b>%{y}</b><br>Price lift: %{x:.1f}%<br>p-value: %{customdata:.3f}<extra></extra>'
+  }], {
+    ...baseLayout,
+    margin: {t: 8, r: 16, b: 50, l: 100},
+    xaxis: {title: 'Price Lift vs Products without Keyword (%)', zeroline: true, zerolinecolor: '#37474f', zerolinewidth: 1.5, gridcolor: '#eceff1'},
+    yaxis: {automargin: true, tickfont: {size: 11}},
+    shapes: [{type: 'line', x0: 0, x1: 0, y0: -0.5, y1: 19.5, line: {color: '#37474f', width: 1}}],
+    annotations: [{
+      x: 0.98, y: 0.01, xref: 'paper', yref: 'paper',
+      text: 'Solid = significant (p<0.05)  |  Muted = directional only',
+      showarrow: false, font: {size: 10, color: '#90a4ae'}, xanchor: 'right'
+    }]
+  }, cfg);
+})();
+
+// ── CHART 8: Keyword Volume Lift ──────────────────────────
+(function() {
+  const kws   = ['basic','faux leather','puffer','leather','suit','linen','denim','pocket','wool','viscose','button','relaxed','cotton','zip','straight fit','slim fit','oversized','limited edition','adjustable','blazer'];
+  const lifts = [19.32,18.35,9.34,8.81,7.17,2.11,1.61,0.33,-0.50,-0.65,-1.03,-2.11,-3.15,-4.85,-6.38,-6.93,-7.73,-9.64,-13.82,-23.90];
+
+  const colors = lifts.map(l => l >= 0 ? 'rgba(21,101,192,0.22)' : 'rgba(198,40,40,0.22)');
+
+  const kwRev   = [...kws].reverse();
+  const liftRev = [...lifts].reverse();
+  const colRev  = [...colors].reverse();
+
+  Plotly.newPlot('ch-kw-vol', [{
+    type: 'bar',
+    orientation: 'h',
+    y: kwRev,
+    x: liftRev,
+    marker: {color: colRev},
+    hovertemplate: '<b>%{y}</b><br>Volume lift: %{x:.1f}%<br>None are statistically significant<extra></extra>'
+  }], {
+    ...baseLayout,
+    margin: {t: 8, r: 16, b: 50, l: 100},
+    xaxis: {title: 'Volume Lift vs Products without Keyword (%)', zeroline: true, zerolinecolor: '#37474f', zerolinewidth: 1.5, gridcolor: '#eceff1'},
+    yaxis: {automargin: true, tickfont: {size: 11}},
+    shapes: [{type: 'line', x0: 0, x1: 0, y0: -0.5, y1: 19.5, line: {color: '#37474f', width: 1}}],
+    annotations: [{
+      x: 0.98, y: 0.01, xref: 'paper', yref: 'paper',
+      text: 'All values muted -- no keyword is significant for volume',
+      showarrow: false, font: {size: 10, color: '#c62828'}, xanchor: 'right'
+    }]
+  }, cfg);
+})();
+</script>
+</body>
+</html>
